@@ -15,7 +15,9 @@ const LOOKBACK_MS = {
   "24h": 24 * 60 * 60 * 1000,
   "7d": 7 * 24 * 60 * 60 * 1000,
   "30d": 30 * 24 * 60 * 60 * 1000,
-  "90d": 90 * 24 * 60 * 60 * 1000
+  "90d": 90 * 24 * 60 * 60 * 1000,
+  // The map's "All available" control asks for 180d, matching normalizeLookback("all").
+  "180d": 180 * 24 * 60 * 60 * 1000
 };
 
 const THEATER_TERMS = {
@@ -670,7 +672,8 @@ function safeHttpUrl(value) {
 }
 
 function lookbackDurationMs(lookback) {
-  return LOOKBACK_MS[String(lookback)] || LOOKBACK_MS["30d"];
+  const key = String(lookback) === "all" ? "180d" : String(lookback);
+  return LOOKBACK_MS[key] || LOOKBACK_MS["30d"];
 }
 
 function stableHash(value) {
