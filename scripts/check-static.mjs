@@ -972,6 +972,30 @@ if (
 ) {
   throw new Error("The UKMTO tanker warning should stay a sourced naval claim plotted on Khasab");
 }
+const staleTehran = {
+  sourceId: "al-jazeera",
+  name: "Al Jazeera",
+  url: "https://example.com/stale-tehran",
+  publishedAt: "2026-06-01T12:00:00.000Z",
+  headline: "Older blast reported in Tehran",
+  summary: "A dated report from the spring.",
+  kind: "rss",
+  role: "journalism"
+};
+function newsFeedIncludesStale(lookback) {
+  return buildNewsLiveFeed({
+    theater: "iran",
+    now: newsNow,
+    lookback,
+    records: [staleTehran]
+  }).items.some((item) => item.headline.includes("Older blast"));
+}
+if (!newsFeedIncludesStale("180d") || !newsFeedIncludesStale("all")) {
+  throw new Error("News Live should keep a 161-day-old item for lookback=180d and lookback=all");
+}
+if (newsFeedIncludesStale("90d") || newsFeedIncludesStale("30d") || newsFeedIncludesStale("not-a-window")) {
+  throw new Error("News Live should drop items outside the requested lookback and keep unknown windows at 30 days");
+}
 if (!appSource.includes("tiles.openfreemap.org") || !indexPageSource.includes('id="deskBar"') || !indexPageSource.includes('id="headerDate"')) {
   throw new Error("Expected a street basemap and a public header with review tools separated");
 }
