@@ -56,6 +56,8 @@ const PLACES = [
   { name: "Ras Al Khafji", precision: "city", lat: 28.4225409, lon: 48.4927814, aliases: ["ras al khafji", "khafji"] },
   // Nominatim administrative area for Madinat ash Shamal, Qatar, 9 Nov 2026.
   { name: "Madinat ash Shamal", precision: "city", lat: 26.0517166, lon: 51.2005821, aliases: ["madinat ash shamal", "madinat al shamal"] },
+  // Nominatim city node for Riyadh, Saudi Arabia, 8 Dec 2026.
+  { name: "Riyadh", precision: "city", lat: 24.638916, lon: 46.7160104, aliases: ["riyadh"] },
   { name: "Jerusalem", precision: "city", lat: 31.7683, lon: 35.2137, aliases: ["jerusalem"] },
   { name: "Tel Aviv", precision: "city", lat: 32.0853, lon: 34.7818, aliases: ["tel aviv"] },
   { name: "Haifa", precision: "city", lat: 32.794, lon: 34.9896, aliases: ["haifa"] },
@@ -73,7 +75,8 @@ const PLACES = [
   { name: "Kyiv", precision: "city", lat: 50.4501, lon: 30.5234, aliases: ["kyiv", "kiev"] },
   { name: "Kharkiv", precision: "city", lat: 49.9935, lon: 36.2304, aliases: ["kharkiv", "kharkov"] },
   { name: "Odesa", precision: "city", lat: 46.4825, lon: 30.7233, aliases: ["odesa", "odessa"] },
-  { name: "Dnipro", precision: "city", lat: 48.4647, lon: 35.0462, aliases: ["dnipro"] },
+  // "Dnipropetrovsk" is the older name of Dnipro and of its oblast ("Dnipropetrovsk region").
+  { name: "Dnipro", precision: "city", lat: 48.4647, lon: 35.0462, aliases: ["dnipro", "dnipropetrovsk"] },
   { name: "Zaporizhzhia", precision: "city", lat: 47.8388, lon: 35.1396, aliases: ["zaporizhzhia", "zaporizhzhia"] },
   { name: "Kherson", precision: "city", lat: 46.6354, lon: 32.6169, aliases: ["kherson"] },
   { name: "Mykolaiv", precision: "city", lat: 46.975, lon: 31.9946, aliases: ["mykolaiv"] },
@@ -81,7 +84,13 @@ const PLACES = [
   { name: "Luhansk", precision: "city", lat: 48.574, lon: 39.3078, aliases: ["luhansk", "lugansk"] },
   { name: "Sumy", precision: "city", lat: 50.9077, lon: 34.7981, aliases: ["sumy"] },
   { name: "Pokrovsk", precision: "city", lat: 48.282, lon: 37.1758, aliases: ["pokrovsk"] },
-  { name: "Kramatorsk", precision: "city", lat: 48.7233, lon: 37.556, aliases: ["kramatorsk"] }
+  { name: "Kramatorsk", precision: "city", lat: 48.7233, lon: 37.556, aliases: ["kramatorsk"] },
+  // Nominatim town relation for Oleshky, Kherson oblast, 8 Dec 2026.
+  { name: "Oleshky", precision: "city", lat: 46.6260908, lon: 32.7220187, aliases: ["oleshky"] },
+  // Nominatim city relation for Zhytomyr, 8 Dec 2026.
+  { name: "Zhytomyr", precision: "city", lat: 50.2601065, lon: 28.6696281, aliases: ["zhytomyr", "zhitomir"] },
+  // Nominatim administrative relation for the town of Chornobyl, 8 Dec 2026.
+  { name: "Chornobyl", precision: "city", lat: 51.2705477, lon: 30.2195609, aliases: ["chornobyl", "chernobyl"] }
 ];
 
 const UNCERTAINTY = {
@@ -424,13 +433,54 @@ function describeLocation(location, text) {
   };
 }
 
+// Route names join two places with a dash, such as "Kyiv-Chop highway" or "Odesa–Reni road".
+// Those name a road, not the place where something happened, so they are not location matches.
+const ROUTE_WORDS = "(?:highways?|roads?|motorways?|expressways?|routes?|railways?|railroads?|rail lines?)";
+const ROUTE_DASH = "[\\-\\u2010-\\u2015]";
+const ROUTE_NAME_TAIL = new RegExp(`^\\s*${ROUTE_DASH}\\s*\\p{L}+\\s+${ROUTE_WORDS}(?=$|[^\\p{L}])`, "iu");
+const ROUTE_NAME_HEAD = new RegExp(`\\p{L}\\s*${ROUTE_DASH}\\s*$`, "iu");
+const ROUTE_WORD_AFTER = new RegExp(`^\\s+${ROUTE_WORDS}(?=$|[^\\p{L}])`, "iu");
+
+function isRouteNameMention(haystack, alias, index) {
+  const before = haystack.slice(0, index);
+  const after = haystack.slice(index + alias.length);
+  // "Kyiv-Chop highway": the place starts the route name.
+  if (ROUTE_NAME_TAIL.test(after)) {
+    return true;
+  }
+  // "Chop-Kyiv highway": the place ends the route name.
+  return ROUTE_NAME_HEAD.test(before) && ROUTE_WORD_AFTER.test(after);
+}
+
+// Same word-boundary rule as containsTerm, but returns every mention so route names can be skipped.
+function aliasMentions(haystack, alias) {
+  const escaped = alias.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const plural = alias.length > 3 ? "s?" : "";
+  const pattern = new RegExp(`(?:^|[^a-z0-9])(${escaped}${plural})(?=$|[^a-z0-9])`, "giu");
+  const mentions = [];
+  for (const match of haystack.matchAll(pattern)) {
+    const index = match.index + match[0].length - match[1].length;
+    mentions.push({ route: isRouteNameMention(haystack, match[1], index) });
+  }
+  return mentions;
+}
+
 export function locateText(text, options = {}) {
   const minAliasLength = options.minAliasLength ?? 1;
   const haystack = ` ${cleanText(text).toLowerCase()} `;
   const matches = [];
   PLACES.forEach((place) => {
     place.aliases.forEach((alias) => {
-      if (alias.length >= minAliasLength && containsTerm(haystack, alias)) {
+      if (alias.length < minAliasLength) {
+        return;
+      }
+      // containsTerm stays the gate, so plain matching behaves exactly as before.
+      // aliasMentions only tells us whether every mention is part of a route name.
+      if (!containsTerm(haystack, alias)) {
+        return;
+      }
+      const mentions = aliasMentions(haystack, alias);
+      if (!mentions.length || mentions.some((mention) => !mention.route)) {
         matches.push({ place, alias });
       }
     });
