@@ -2,7 +2,7 @@
 
 The public map reads `GET /api/news-live?region=iran&lookback=24h`.
 
-The right-hand panel is a list of sourced claims. It is not a list of confirmed events. A marker appears only when the headline or summary names a specific place in the server gazetteer. Country names, "Gaza" without "Gaza City", and "southern Iran" stay in the feed. The server ignores any latitude or longitude in the snapshot file.
+The right-hand panel is a list of sourced claims. It is not a list of confirmed events. A marker appears only when the headline or summary names a specific place in the server gazetteer. Country names, "Gaza" without "Gaza City", and "southern Iran" stay in the feed. A city that only appears inside a route name, such as "Kyiv-Chop highway", is not a location match; if the same text names another place, such as "Zhytomyr region", that place is used. The gazetteer also includes Riyadh, Oleshky, Zhytomyr, Chornobyl, and "Dnipropetrovsk" (the older name for Dnipro). The server ignores any latitude or longitude in the snapshot file.
 
 ## What is live today
 

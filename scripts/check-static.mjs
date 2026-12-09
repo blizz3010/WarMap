@@ -937,6 +937,34 @@ const khasab = locateText("incident 8NM northwest of Khasab, Oman");
 if (!khasab || khasab.namedPlace !== "Khasab" || khasab.lat !== 26.17993 || khasab.lon !== 56.24774) {
   throw new Error("Khasab should geocode to the town reference, not an invented offshore point");
 }
+const namedPlaceCases = [
+  ["Iran war live: US tightens sanctions; Houthi missile hits tower in Riyadh", "Riyadh"],
+  ["Houthis strike Riyadh\u2019s Al Faisaliah Tower and power plant on Saudi resort island", "Riyadh"],
+  ["Ukraine: Oleshky ceasefire offers \u2018hope\u2019 for civilians", "Oleshky"],
+  ["Ukraine: Drone attacks on Chornobyl are \u2018gambling with the safety of millions of people\u2019", "Chornobyl"],
+  ["Russian attack causes large-scale power outage in Dnipropetrovsk region", "Dnipro"],
+  ["Russian forces attack Kyiv-Chop highway in Zhytomyr region, four injured", "Zhytomyr"],
+  ["Blast reported in Kyiv", "Kyiv"],
+  ["Kyiv-Mohyla Academy building damaged", "Kyiv"],
+  ["Shelling near Kyiv-Pechersk district", "Kyiv"]
+];
+namedPlaceCases.forEach(([text, expected]) => {
+  const found = locateText(text)?.namedPlace;
+  if (found !== expected) {
+    throw new Error(`Expected "${text}" to plot ${expected}, got ${found ?? "no place"}`);
+  }
+});
+const routeOnlyCases = [
+  "Fighting reported on the Odesa-Reni highway",
+  "Strike on the Sumy-Kyiv highway",
+  "Shelling on the Kyiv\u2013Chop road",
+  "Explosion on the Kyiv - Chop highway"
+];
+routeOnlyCases.forEach((text) => {
+  if (locateText(text)) {
+    throw new Error(`A route name such as "${text}" must not plot one of the cities it connects`);
+  }
+});
 const ukmtoFeed = buildNewsLiveFeed({
   theater: "iran",
   now: newsNow,
